@@ -19,9 +19,22 @@ class AppTheme {
     Color(0xFF060D1F),
   ];
 
+  // Project / workflow palette — 8 preset colours
+  static const List<Color> projectColors = [
+    Color(0xFF7C3AED),
+    Color(0xFFEC4899),
+    Color(0xFF3B82F6),
+    Color(0xFF34D399),
+    Color(0xFFF59E0B),
+    Color(0xFFEF4444),
+    Color(0xFF6366F1),
+    Color(0xFF14B8A6),
+  ];
+
+  // Fast glass look — no BackdropFilter
   static LinearGradient get glassGradient => LinearGradient(
         colors: [
-          Colors.white.withOpacity(0.10),
+          Colors.white.withOpacity(0.09),
           Colors.white.withOpacity(0.04),
         ],
         begin: Alignment.topLeft,
@@ -52,20 +65,34 @@ class AppTheme {
         end: Alignment.bottomRight,
       );
 
-  static BoxDecoration get glassBorder => BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.18),
-          width: 1.5,
-        ),
-      );
+  static Color priorityColor(int p) {
+    switch (p) {
+      case 2:
+        return softPink;
+      case 1:
+        return accent;
+      default:
+        return mint;
+    }
+  }
+
+  static String priorityLabel(int p) {
+    switch (p) {
+      case 2:
+        return 'High';
+      case 1:
+        return 'Medium';
+      default:
+        return 'Low';
+    }
+  }
 
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: background,
-      colorScheme: ColorScheme.dark(
+      colorScheme: const ColorScheme.dark(
         primary: violet,
         secondary: indigo,
         tertiary: accent,

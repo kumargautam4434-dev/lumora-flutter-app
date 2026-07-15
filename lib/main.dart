@@ -1,20 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'providers/task_provider.dart';
+import 'providers/project_provider.dart';
 import 'screens/home_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/planner_screen.dart';
 import 'theme/app_theme.dart';
-import 'widgets/gradient_background.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
   ));
-  runApp(const LumoraApp());
+
+  await Hive.initFlutter();
+
+  final taskProvider = TaskProvider();
+  final projectProvider = ProjectProvider();
+  await Future.wait([taskProvider.init(), projectProvider.init()]);
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: taskProvider),
+        ChangeNotifierProvider.value(value: projectProvider),
+      ],
+      child: const LumoraApp(),
+    ),
+  );
 }
 
 class LumoraApp extends StatelessWidget {
@@ -38,17 +56,12 @@ class MainNavigator extends StatefulWidget {
   State<MainNavigator> createState() => _MainNavigatorState();
 }
 
-class _MainNavigatorState extends State<MainNavigator>
-    with SingleTickerProviderStateMixin {
+class _MainNavigatorState extends State<MainNavigator> {
   int _selectedIndex = 0;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    ChatScreen(),
-    PlannerScreen(),
-  ];
+  static const _screens = [HomeScreen(), ChatScreen(), PlannerScreen()];
 
-  final List<_NavItem> _navItems = const [
+  static const _navItems = [
     _NavItem(icon: Icons.home_rounded, label: 'Home'),
     _NavItem(icon: Icons.auto_awesome_rounded, label: 'AI Chat'),
     _NavItem(icon: Icons.event_note_rounded, label: 'Planner'),
@@ -59,15 +72,12 @@ class _MainNavigatorState extends State<MainNavigator>
     return Scaffold(
       backgroundColor: AppTheme.background,
       extendBody: true,
-      body: IndexedStack(
-        index: _selectedIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: _buildBottomNav(),
+      body: IndexedStack(index: _selectedIndex, children: _screens),
+      bottomNavigationBar: RepaintBoundary(child: _buildNav()),
     );
   }
 
-  Widget _buildBottomNav() {
+  Widget _buildNav() {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       height: 70,
@@ -75,19 +85,17 @@ class _MainNavigatorState extends State<MainNavigator>
         borderRadius: BorderRadius.circular(28),
         gradient: LinearGradient(
           colors: [
-            AppTheme.surface.withOpacity(0.85),
-            AppTheme.background.withOpacity(0.95),
+            AppTheme.surface.withOpacity(0.90),
+            AppTheme.background.withOpacity(0.96),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        border: Border.all(
-          color: Colors.white.withOpacity(0.15),
-          width: 1.5,
-        ),
+        border:
+            Border.all(color: Colors.white.withOpacity(0.14), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.violet.withOpacity(0.25),
+            color: AppTheme.violet.withOpacity(0.22),
             blurRadius: 20,
             spreadRadius: -4,
             offset: const Offset(0, 4),
@@ -96,16 +104,17 @@ class _MainNavigatorState extends State<MainNavigator>
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: List.generate(_navItems.length, (index) {
-          final item = _navItems[index];
-          final isSelected = _selectedIndex == index;
+        children: List.generate(_navItems.length, (i) {
+          final item = _navItems[i];
+          final active = _selectedIndex == i;
           return GestureDetector(
-            onTap: () => setState(() => _selectedIndex = index),
+            onTap: () => setState(() => _selectedIndex = i),
             behavior: HitTestBehavior.opaque,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              decoration: isSelected
+              duration: const Duration(milliseconds: 230),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: active
                   ? BoxDecoration(
                       gradient: AppTheme.violetGradient,
                       borderRadius: BorderRadius.circular(20),
@@ -121,20 +130,17 @@ class _MainNavigatorState extends State<MainNavigator>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    item.icon,
-                    color: isSelected ? Colors.white : Colors.white38,
-                    size: 22,
-                  ),
+                  Icon(item.icon,
+                      color: active ? Colors.white : Colors.white38,
+                      size: 22),
                   const SizedBox(height: 2),
                   Text(
                     item.label,
                     style: GoogleFonts.poppins(
                       fontSize: 10,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                      color: isSelected ? Colors.white : Colors.white38,
+                      fontWeight:
+                          active ? FontWeight.w600 : FontWeight.w400,
+                      color: active ? Colors.white : Colors.white38,
                     ),
                   ),
                 ],
@@ -143,7 +149,7 @@ class _MainNavigatorState extends State<MainNavigator>
           );
         }),
       ),
-    ).animate().fadeIn(duration: 600.ms).slideY(begin: 0.3, end: 0);
+    ).animate().fadeIn(duration: 500.ms).slideY(begin: 0.3, end: 0);
   }
 }
 

@@ -1,12 +1,13 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+/// Performance-optimised glass card.
+/// Uses a gradient + border to simulate frosted glass without
+/// the expensive BackdropFilter / ImageFilter.blur pass.
 class GlassCard extends StatelessWidget {
   final Widget child;
   final double borderRadius;
   final EdgeInsets? padding;
-  final double blurAmount;
   final Color? borderColor;
   final Gradient? gradient;
   final VoidCallback? onTap;
@@ -18,7 +19,6 @@ class GlassCard extends StatelessWidget {
     required this.child,
     this.borderRadius = 20,
     this.padding,
-    this.blurAmount = 12,
     this.borderColor,
     this.gradient,
     this.onTap,
@@ -28,33 +28,34 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipRRect(
+    final card = Container(
+      width: width,
+      height: height,
+      padding: padding ?? const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: gradient ?? AppTheme.glassGradient,
         borderRadius: BorderRadius.circular(borderRadius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurAmount, sigmaY: blurAmount),
-          child: Container(
-            width: width,
-            height: height,
-            padding: padding ?? const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: gradient ?? AppTheme.glassGradient,
-              borderRadius: BorderRadius.circular(borderRadius),
-              border: Border.all(
-                color: borderColor ?? Colors.white.withOpacity(0.18),
-                width: 1.5,
-              ),
-            ),
-            child: child,
-          ),
+        border: Border.all(
+          color: borderColor ?? Colors.white.withOpacity(0.15),
+          width: 1.5,
         ),
       ),
+      child: child,
     );
+
+    if (onTap != null) {
+      return GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: card,
+      );
+    }
+    return card;
   }
 }
 
-/// A glowing orb used for background decoration
+/// Static radial glow orb. Wrapped in RepaintBoundary so the GPU
+/// caches it and never re-rasterises it during scrolls/rebuilds.
 class GlowOrb extends StatelessWidget {
   final Color color;
   final double size;
@@ -63,18 +64,20 @@ class GlowOrb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [
-            color.withOpacity(0.45),
-            color.withOpacity(0.1),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.5, 1.0],
+    return RepaintBoundary(
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            colors: [
+              color.withOpacity(0.40),
+              color.withOpacity(0.08),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ),
         ),
       ),
     );

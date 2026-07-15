@@ -1,10 +1,15 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import '../models/task.dart';
+import '../providers/task_provider.dart';
+import '../providers/project_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import '../widgets/gradient_background.dart';
+import '../widgets/task_form_sheet.dart';
 
 class PlannerScreen extends StatefulWidget {
   const PlannerScreen({super.key});
@@ -14,94 +19,72 @@ class PlannerScreen extends StatefulWidget {
 }
 
 class _PlannerScreenState extends State<PlannerScreen> {
-  int _selectedDay = 2; // Wednesday selected
-  bool _showAddTask = false;
-  final TextEditingController _taskController = TextEditingController();
-
-  final List<String> _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  final List<String> _dates = ['14', '15', '16', '17', '18', '19', '20'];
-
-  final List<_Task> _tasks = [
-    _Task(
-      title: 'Mechanics & Kinematics',
-      subject: 'Physics',
-      time: '9:00 AM',
-      duration: '2h',
-      priority: _Priority.high,
-      done: true,
-      color: AppTheme.softPink,
-    ),
-    _Task(
-      title: 'Calculus Problem Set',
-      subject: 'Mathematics',
-      time: '11:30 AM',
-      duration: '1.5h',
-      priority: _Priority.high,
-      done: true,
-      color: AppTheme.glow,
-    ),
-    _Task(
-      title: 'Essay: Modernist Literature',
-      subject: 'Literature',
-      time: '2:00 PM',
-      duration: '2h',
-      priority: _Priority.medium,
-      done: false,
-      color: AppTheme.accent,
-    ),
-    _Task(
-      title: 'Periodic Table Review',
-      subject: 'Chemistry',
-      time: '4:30 PM',
-      duration: '1h',
-      priority: _Priority.medium,
-      done: false,
-      color: AppTheme.mint,
-    ),
-    _Task(
-      title: 'Flashcard Session',
-      subject: 'All Subjects',
-      time: '7:00 PM',
-      duration: '45m',
-      priority: _Priority.low,
-      done: false,
-      color: AppTheme.violet,
-    ),
-  ];
+  // Start the week on the current date
+  late DateTime _focusDate;
+  late DateTime _selectedDate;
 
   @override
-  void dispose() {
-    _taskController.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _focusDate = now;
+    _selectedDate = DateTime(now.year, now.month, now.day);
   }
+
+  /// 7-day window centred on _focusDate
+  List<DateTime> get _week {
+    final start = _focusDate.subtract(const Duration(days: 3));
+    return List.generate(7, (i) => start.add(Duration(days: i)));
+  }
+
+  bool _isToday(DateTime d) {
+    final n = DateTime.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
+  }
+
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   @override
   Widget build(BuildContext context) {
     return GradientBackground(
       child: SafeArea(
-        child: Stack(
-          children: [
-            CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(child: _buildHeader()),
-                SliverToBoxAdapter(child: _buildWeekSelector()),
-                SliverToBoxAdapter(child: _buildSummaryCard()),
-                SliverToBoxAdapter(child: _buildTimeline()),
-                const SliverToBoxAdapter(child: SizedBox(height: 100)),
+        child: Consumer2<TaskProvider, ProjectProvider>(
+          builder: (context, taskProv, projProv, _) {
+            final tasks = taskProv.tasksForDate(_selectedDate);
+            final done = tasks.where((t) => t.done).length;
+
+            return Stack(
+              children: [
+                CustomScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  slivers: [
+                    SliverToBoxAdapter(child: _buildHeader()),
+                    SliverToBoxAdapter(child: _buildWeekPicker()),
+                    SliverToBoxAdapter(
+                      child: _buildSummaryRow(tasks.length, done),
+                    ),
+                    SliverToBoxAdapter(
+                      child: _buildTaskList(context, tasks, taskProv),
+                    ),
+                    const SliverToBoxAdapter(
+                        child: SizedBox(height: 110)),
+                  ],
+                ),
+                Positioned(
+                  bottom: 24,
+                  right: 20,
+                  child: _buildFAB(context),
+                ),
               ],
-            ),
-            Positioned(
-              bottom: 24,
-              right: 20,
-              child: _buildFAB(),
-            ),
-            if (_showAddTask) _buildAddTaskSheet(),
-          ],
+            );
+          },
         ),
       ),
     );
   }
+
+  // ── Header ────────────────────────────────────────────────────────────────
 
   Widget _buildHeader() {
     return Padding(
@@ -112,41 +95,51 @@ class _PlannerScreenState extends State<PlannerScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Study Planner',
-                  style: GoogleFonts.poppins(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    foreground: Paint()
-                      ..shader = const LinearGradient(
-                        colors: [Color(0xFFE0C3FC), Color(0xFF60A5FA)],
-                      ).createShader(
-                        const Rect.fromLTWH(0, 0, 220, 36),
-                      ),
+                ShaderMask(
+                  shaderCallback: (b) => const LinearGradient(
+                    colors: [Color(0xFFE0C3FC), Color(0xFF60A5FA)],
+                  ).createShader(b),
+                  child: Text(
+                    'Planner',
+                    style: GoogleFonts.poppins(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
                 Text(
-                  'July 2026',
+                  DateFormat('MMMM yyyy').format(_selectedDate),
                   style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    color: Colors.white38,
-                  ),
+                      fontSize: 13, color: Colors.white38),
                 ),
               ],
             ),
           ),
+          // Navigate weeks
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
             borderRadius: 14,
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.filter_list_rounded,
-                    color: Colors.white60, size: 18),
-                const SizedBox(width: 6),
-                Text(
-                  'Filter',
-                  style: GoogleFonts.poppins(
-                      fontSize: 13, color: Colors.white60),
+                GestureDetector(
+                  onTap: () => setState(() => _focusDate =
+                      _focusDate.subtract(const Duration(days: 7))),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.chevron_left_rounded,
+                        color: Colors.white54, size: 20),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => setState(() => _focusDate =
+                      _focusDate.add(const Duration(days: 7))),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.chevron_right_rounded,
+                        color: Colors.white54, size: 20),
+                  ),
                 ),
               ],
             ),
@@ -156,53 +149,65 @@ class _PlannerScreenState extends State<PlannerScreen> {
     );
   }
 
-  Widget _buildWeekSelector() {
+  // ── Week picker ────────────────────────────────────────────────────────────
+
+  Widget _buildWeekPicker() {
+    final days = _week;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: GlassCard(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: List.generate(_days.length, (i) {
-            final isSelected = i == _selectedDay;
+          children: days.map((d) {
+            final selected = _isSameDay(d, _selectedDate);
+            final today = _isToday(d);
             return GestureDetector(
-              onTap: () => setState(() => _selectedDay = i),
+              onTap: () => setState(() => _selectedDate = d),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
+                duration: const Duration(milliseconds: 200),
                 width: 40,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: isSelected
+                decoration: selected
                     ? BoxDecoration(
                         borderRadius: BorderRadius.circular(14),
                         gradient: AppTheme.violetGradient,
                         boxShadow: [
                           BoxShadow(
-                            color: AppTheme.violet.withOpacity(0.55),
-                            blurRadius: 14,
+                            color: AppTheme.violet.withOpacity(0.5),
+                            blurRadius: 12,
                             spreadRadius: -2,
-                          ),
+                          )
                         ],
                       )
                     : null,
                 child: Column(
                   children: [
                     Text(
-                      _days[i],
+                      DateFormat('EEE').format(d).substring(0, 3),
                       style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: isSelected ? Colors.white : Colors.white38,
-                        fontWeight: isSelected
+                        fontSize: 10,
+                        color: selected
+                            ? Colors.white
+                            : today
+                                ? AppTheme.accent
+                                : Colors.white38,
+                        fontWeight: selected || today
                             ? FontWeight.w600
                             : FontWeight.w400,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      _dates[i],
+                      DateFormat('d').format(d),
                       style: GoogleFonts.poppins(
-                        fontSize: 16,
-                        color: isSelected ? Colors.white : Colors.white60,
-                        fontWeight: isSelected
+                        fontSize: 17,
+                        color: selected
+                            ? Colors.white
+                            : today
+                                ? AppTheme.accent
+                                : Colors.white60,
+                        fontWeight: selected || today
                             ? FontWeight.w700
                             : FontWeight.w400,
                       ),
@@ -211,178 +216,189 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ),
               ),
             );
-          }),
+          }).toList(),
         ),
-      ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.2),
+      ).animate().fadeIn(delay: 140.ms).slideY(begin: 0.2),
     );
   }
 
-  Widget _buildSummaryCard() {
-    final done = _tasks.where((t) => t.done).length;
-    final total = _tasks.length;
+  // ── Summary row ────────────────────────────────────────────────────────────
 
+  Widget _buildSummaryRow(int total, int done) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
       child: GlassCard(
-        padding: const EdgeInsets.all(20),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         gradient: LinearGradient(
           colors: [
-            AppTheme.violet.withOpacity(0.22),
-            AppTheme.indigo.withOpacity(0.12),
+            AppTheme.violet.withOpacity(0.18),
+            AppTheme.indigo.withOpacity(0.10),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderColor: AppTheme.violet.withOpacity(0.35),
+        borderColor: AppTheme.violet.withOpacity(0.30),
         child: Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Today's Progress",
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: Colors.white54,
+              child: total == 0
+                  ? Text('No tasks — tap + to add one',
+                      style: GoogleFonts.poppins(
+                          fontSize: 13, color: Colors.white38))
+                  : Text(
+                      '$done of $total tasks completed',
+                      style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '$done / $total tasks',
-                    style: GoogleFonts.poppins(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
             ),
-            Row(
-              children: [
-                _SummaryBadge(
-                    label: '${_tasks.where((t) => t.priority == _Priority.high).length}',
-                    color: AppTheme.softPink,
-                    icon: Icons.priority_high_rounded),
-                const SizedBox(width: 8),
-                _SummaryBadge(
-                    label: '$done done',
-                    color: AppTheme.mint,
-                    icon: Icons.check_rounded),
-              ],
-            ),
+            if (total > 0)
+              _Chip(
+                  label: '$done done',
+                  color: AppTheme.mint,
+                  icon: Icons.check_rounded),
           ],
         ),
-      ).animate().fadeIn(delay: 280.ms),
+      ).animate().fadeIn(delay: 240.ms),
     );
   }
 
-  Widget _buildTimeline() {
+  // ── Task list ──────────────────────────────────────────────────────────────
+
+  Widget _buildTaskList(
+      BuildContext context, List<Task> tasks, TaskProvider prov) {
+    if (tasks.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        child: GlassCard(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            children: [
+              const Icon(Icons.event_available_rounded,
+                  color: Colors.white24, size: 40),
+              const SizedBox(height: 12),
+              Text(
+                'No tasks for this day.',
+                style: GoogleFonts.poppins(
+                    fontSize: 14, color: Colors.white54),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tap the + button to schedule something.',
+                style: GoogleFonts.poppins(
+                    fontSize: 12, color: Colors.white30),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ).animate().fadeIn(delay: 300.ms),
+      );
+    }
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Schedule',
-            style: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ).animate().fadeIn(delay: 350.ms),
-          const SizedBox(height: 14),
-          ...List.generate(_tasks.length, (i) {
-            return _buildTaskCard(_tasks[i], i);
+          Text('Schedule',
+                  style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white))
+              .animate()
+              .fadeIn(delay: 290.ms),
+          const SizedBox(height: 12),
+          ...tasks.asMap().entries.map((entry) {
+            final i = entry.key;
+            final task = entry.value;
+            return _buildTaskCard(context, task, i, prov);
           }),
         ],
       ),
     );
   }
 
-  Widget _buildTaskCard(_Task task, int index) {
+  Widget _buildTaskCard(
+      BuildContext context, Task task, int i, TaskProvider prov) {
+    final color = AppTheme.priorityColor(task.priority);
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Timeline
-          Column(
-            children: [
-              Text(
-                task.time,
-                style: GoogleFonts.poppins(
-                  fontSize: 10,
-                  color: Colors.white38,
-                  fontWeight: FontWeight.w500,
+          // Timeline column
+          SizedBox(
+            width: 52,
+            child: Column(
+              children: [
+                Text(
+                  task.startTime.isEmpty ? '—' : task.startTime,
+                  style: GoogleFonts.poppins(
+                      fontSize: 9, color: Colors.white30),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: task.done ? task.color : Colors.transparent,
-                  border: Border.all(
-                    color: task.color,
-                    width: 2,
-                  ),
-                  boxShadow: task.done
-                      ? [
-                          BoxShadow(
-                            color: task.color.withOpacity(0.6),
-                            blurRadius: 8,
-                            spreadRadius: 1,
-                          ),
-                        ]
-                      : null,
-                ),
-              ),
-              if (index < _tasks.length - 1)
+                const SizedBox(height: 4),
                 Container(
-                  width: 1.5,
-                  height: 80,
-                  color: Colors.white12,
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color:
+                        task.done ? color : Colors.transparent,
+                    border: Border.all(color: color, width: 2),
+                    boxShadow: task.done
+                        ? [
+                            BoxShadow(
+                              color: color.withOpacity(0.6),
+                              blurRadius: 6,
+                              spreadRadius: 1,
+                            )
+                          ]
+                        : null,
+                  ),
                 ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 8),
           // Card
           Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _tasks[index] = _Task(
-                    title: task.title,
-                    subject: task.subject,
-                    time: task.time,
-                    duration: task.duration,
-                    priority: task.priority,
-                    done: !task.done,
-                    color: task.color,
-                  );
-                });
-              },
+            child: Dismissible(
+              key: ValueKey(task.id),
+              direction: DismissDirection.endToStart,
+              background: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: AppTheme.softPink.withOpacity(0.2),
+                ),
+                child: const Icon(Icons.delete_rounded,
+                    color: AppTheme.softPink),
+              ),
+              confirmDismiss: (_) => _confirmDelete(context),
+              onDismissed: (_) => prov.deleteTask(task.id),
               child: GlassCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 gradient: LinearGradient(
                   colors: task.done
                       ? [
-                          task.color.withOpacity(0.12),
-                          task.color.withOpacity(0.06),
+                          color.withOpacity(0.12),
+                          color.withOpacity(0.05),
                         ]
                       : [
-                          Colors.white.withOpacity(0.09),
-                          Colors.white.withOpacity(0.04),
+                          Colors.white.withOpacity(0.08),
+                          Colors.white.withOpacity(0.03),
                         ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderColor: task.done
-                    ? task.color.withOpacity(0.4)
-                    : Colors.white.withOpacity(0.15),
+                    ? color.withOpacity(0.35)
+                    : Colors.white.withOpacity(0.13),
                 child: Row(
                   children: [
                     Expanded(
@@ -391,13 +407,27 @@ class _PlannerScreenState extends State<PlannerScreen> {
                         children: [
                           Row(
                             children: [
-                              _PriorityDot(priority: task.priority),
-                              const SizedBox(width: 8),
+                              Container(
+                                width: 7,
+                                height: 7,
+                                margin: const EdgeInsets.only(right: 8),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: color,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: color.withOpacity(0.7),
+                                      blurRadius: 5,
+                                      spreadRadius: 1,
+                                    )
+                                  ],
+                                ),
+                              ),
                               Expanded(
                                 child: Text(
                                   task.title,
                                   style: GoogleFonts.poppins(
-                                    fontSize: 14,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: task.done
                                         ? Colors.white38
@@ -411,333 +441,170 @@ class _PlannerScreenState extends State<PlannerScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 5),
                           Row(
                             children: [
-                              Icon(Icons.book_outlined,
-                                  color: task.color, size: 13),
-                              const SizedBox(width: 4),
-                              Text(
-                                task.subject,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 11, color: task.color),
-                              ),
-                              const SizedBox(width: 12),
-                              Icon(Icons.schedule_rounded,
-                                  color: Colors.white38, size: 13),
-                              const SizedBox(width: 4),
-                              Text(
-                                task.duration,
-                                style: GoogleFonts.poppins(
-                                    fontSize: 11, color: Colors.white38),
-                              ),
+                              if (task.project.isNotEmpty) ...[
+                                Icon(Icons.work_outline_rounded,
+                                    color: color, size: 12),
+                                const SizedBox(width: 4),
+                                Text(task.project,
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 11, color: color)),
+                                const SizedBox(width: 10),
+                              ],
+                              if (task.duration.isNotEmpty) ...[
+                                Icon(Icons.timer_outlined,
+                                    color: Colors.white30,
+                                    size: 12),
+                                const SizedBox(width: 4),
+                                Text(task.duration,
+                                    style: GoogleFonts.poppins(
+                                        fontSize: 11,
+                                        color: Colors.white30)),
+                              ],
                             ],
                           ),
+                          if (task.notes.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(task.notes,
+                                style: GoogleFonts.poppins(
+                                    fontSize: 11,
+                                    color: Colors.white30,
+                                    fontStyle: FontStyle.italic),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis),
+                          ],
                         ],
                       ),
                     ),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: task.done
-                            ? task.color.withOpacity(0.25)
-                            : Colors.white.withOpacity(0.08),
-                        border: Border.all(
-                          color: task.done
-                              ? task.color.withOpacity(0.6)
-                              : Colors.white24,
-                          width: 1.5,
+                    Column(
+                      children: [
+                        // Edit
+                        GestureDetector(
+                          onTap: () => showTaskForm(context, existing: task),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(Icons.edit_rounded,
+                                color: Colors.white24, size: 16),
+                          ),
                         ),
-                        boxShadow: task.done
-                            ? [
-                                BoxShadow(
-                                  color: task.color.withOpacity(0.3),
-                                  blurRadius: 8,
-                                  spreadRadius: -2,
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Icon(
-                        task.done ? Icons.check_rounded : Icons.circle_outlined,
-                        color: task.done ? task.color : Colors.white30,
-                        size: 14,
-                      ),
+                        const SizedBox(height: 4),
+                        // Toggle done
+                        GestureDetector(
+                          onTap: () => prov.toggleDone(task.id),
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: task.done
+                                  ? color.withOpacity(0.22)
+                                  : Colors.transparent,
+                              border: Border.all(
+                                  color: task.done
+                                      ? color
+                                      : Colors.white24,
+                                  width: 1.5),
+                            ),
+                            child: task.done
+                                ? Icon(Icons.check_rounded,
+                                    color: color, size: 14)
+                                : null,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ).animate().fadeIn(delay: Duration(milliseconds: 400 + index * 90)).slideX(begin: 0.1),
+            ),
+          ),
+        ],
+      ).animate().fadeIn(delay: Duration(milliseconds: 300 + i * 60)),
+    );
+  }
+
+  Future<bool?> _confirmDelete(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Delete task?',
+            style: GoogleFonts.poppins(
+                color: Colors.white, fontWeight: FontWeight.w600)),
+        content: Text('This cannot be undone.',
+            style: GoogleFonts.poppins(color: Colors.white54)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel',
+                style: GoogleFonts.poppins(color: Colors.white54)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Delete',
+                style: GoogleFonts.poppins(color: AppTheme.softPink)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildFAB() {
+  // ── FAB ────────────────────────────────────────────────────────────────────
+
+  Widget _buildFAB(BuildContext context) {
     return GestureDetector(
-      onTap: () => setState(() => _showAddTask = true),
+      onTap: () => showTaskForm(context, initialDate: _selectedDate),
       child: Container(
-        width: 56,
-        height: 56,
+        width: 58,
+        height: 58,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: AppTheme.violetGradient,
           boxShadow: [
             BoxShadow(
-              color: AppTheme.violet.withOpacity(0.6),
-              blurRadius: 20,
+              color: AppTheme.violet.withOpacity(0.60),
+              blurRadius: 22,
               spreadRadius: -2,
             ),
           ],
         ),
-        child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+        child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
       ),
-    ).animate().scale(delay: 600.ms, duration: 400.ms).fadeIn(delay: 600.ms);
-  }
-
-  Widget _buildAddTaskSheet() {
-    return GestureDetector(
-      onTap: () => setState(() => _showAddTask = false),
-      child: Container(
-        color: Colors.black54,
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: GestureDetector(
-            onTap: () {},
-            child: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppTheme.surface.withOpacity(0.95),
-                        AppTheme.background.withOpacity(0.98),
-                      ],
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                    ),
-                    borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(28)),
-                    border: Border.all(
-                      color: Colors.white.withOpacity(0.12),
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: Colors.white24,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        'Add New Task',
-                        style: GoogleFonts.poppins(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                          child: TextField(
-                            controller: _taskController,
-                            style: GoogleFonts.poppins(
-                                color: Colors.white, fontSize: 14),
-                            decoration: InputDecoration(
-                              hintText: 'Task title...',
-                              hintStyle: GoogleFonts.poppins(
-                                  color: Colors.white38, fontSize: 14),
-                              filled: true,
-                              fillColor: Colors.white.withOpacity(0.08),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                    color: Colors.white.withOpacity(0.2)),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                    color: Colors.white.withOpacity(0.15)),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                borderSide: BorderSide(
-                                    color: AppTheme.violet.withOpacity(0.6),
-                                    width: 1.5),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: GestureDetector(
-                          onTap: () {
-                            final text = _taskController.text.trim();
-                            if (text.isNotEmpty) {
-                              setState(() {
-                                _tasks.add(_Task(
-                                  title: text,
-                                  subject: 'General',
-                                  time: '8:00 PM',
-                                  duration: '1h',
-                                  priority: _Priority.low,
-                                  done: false,
-                                  color: AppTheme.glow,
-                                ));
-                                _taskController.clear();
-                                _showAddTask = false;
-                              });
-                            }
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: AppTheme.violetGradient,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.violet.withOpacity(0.5),
-                                  blurRadius: 16,
-                                  spreadRadius: -4,
-                                ),
-                              ],
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              'Add Task',
-                              style: GoogleFonts.poppins(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ).animate().slideY(begin: 0.3, duration: 300.ms).fadeIn(),
-          ),
-        ),
-      ),
-    );
+    ).animate().scale(delay: 500.ms, duration: 380.ms).fadeIn(delay: 500.ms);
   }
 }
 
-class _Task {
-  final String title;
-  final String subject;
-  final String time;
-  final String duration;
-  final _Priority priority;
-  final bool done;
-  final Color color;
-
-  const _Task({
-    required this.title,
-    required this.subject,
-    required this.time,
-    required this.duration,
-    required this.priority,
-    required this.done,
-    required this.color,
-  });
-}
-
-enum _Priority { high, medium, low }
-
-class _PriorityDot extends StatelessWidget {
-  final _Priority priority;
-
-  const _PriorityDot({required this.priority});
-
-  Color get color {
-    switch (priority) {
-      case _Priority.high:
-        return AppTheme.softPink;
-      case _Priority.medium:
-        return AppTheme.accent;
-      case _Priority.low:
-        return AppTheme.mint;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 7,
-      height: 7,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: color,
-        boxShadow: [
-          BoxShadow(
-            color: color.withOpacity(0.7),
-            blurRadius: 6,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryBadge extends StatelessWidget {
+class _Chip extends StatelessWidget {
   final String label;
   final Color color;
   final IconData icon;
 
-  const _SummaryBadge({
-    required this.label,
-    required this.color,
-    required this.icon,
-  });
+  const _Chip(
+      {required this.label, required this.color, required this.icon});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: color.withOpacity(0.15),
-        border: Border.all(color: color.withOpacity(0.4), width: 1),
+        color: color.withOpacity(0.14),
+        border: Border.all(color: color.withOpacity(0.38), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: color, size: 13),
+          Icon(icon, color: color, size: 12),
           const SizedBox(width: 4),
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 11,
-              color: color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          Text(label,
+              style: GoogleFonts.poppins(
+                  fontSize: 11,
+                  color: color,
+                  fontWeight: FontWeight.w600)),
         ],
       ),
     );

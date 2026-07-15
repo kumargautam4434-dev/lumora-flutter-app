@@ -14,56 +14,33 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen>
-    with TickerProviderStateMixin {
-  final TextEditingController _controller = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
-  bool _isTyping = false;
+    with SingleTickerProviderStateMixin {
+  final _controller = TextEditingController();
+  final _scrollController = ScrollController();
   late AnimationController _dotController;
+  bool _isTyping = false;
 
   final List<_Message> _messages = [
     _Message(
-      text: "Hello! I'm Lumora, your AI study companion. How can I help you today?",
-      isAI: true,
-      timestamp: '9:00 AM',
-    ),
-    _Message(
-      text: "Can you help me create a study plan for my Physics exam next week?",
-      isAI: false,
-      timestamp: '9:02 AM',
-    ),
-    _Message(
       text:
-          "Absolutely! Let's build a focused plan. Your Physics exam is in 7 days, so we have great time to cover all topics. \n\n📚 Suggested Schedule:\n• Day 1-2: Mechanics & Kinematics\n• Day 3-4: Electromagnetism\n• Day 5: Thermodynamics\n• Day 6: Practice problems\n• Day 7: Review & Rest\n\nWould you like me to add these to your Planner?",
+          "Hello! I'm Lumora, your AI study companion. How can I help you today?",
       isAI: true,
-      timestamp: '9:02 AM',
-    ),
-    _Message(
-      text: "Yes please! That looks perfect.",
-      isAI: false,
-      timestamp: '9:03 AM',
-    ),
-    _Message(
-      text:
-          "Done! I've added all sessions to your Planner ✅\n\nTip: Start each session with a 10-minute review of the previous day's notes. It boosts retention by up to 40%. You've got this! 🌟",
-      isAI: true,
-      timestamp: '9:03 AM',
     ),
   ];
 
   final List<String> _suggestions = [
-    'Explain quantum mechanics',
-    'Create a quiz for me',
-    'Summarize my notes',
-    'What should I study next?',
+    'Explain a concept',
+    'Quiz me',
+    'Summarise notes',
+    'Plan my week',
   ];
 
   @override
   void initState() {
     super.initState();
-    _dotController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    )..repeat();
+    _dotController =
+        AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
+          ..repeat();
   }
 
   @override
@@ -74,30 +51,23 @@ class _ChatScreenState extends State<ChatScreen>
     super.dispose();
   }
 
-  void _sendMessage() {
+  void _send() {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-
     setState(() {
-      _messages.add(_Message(
-        text: text,
-        isAI: false,
-        timestamp: _getCurrentTime(),
-      ));
+      _messages.add(_Message(text: text, isAI: false));
       _controller.clear();
       _isTyping = true;
     });
-
     _scrollToBottom();
-
-    Future.delayed(const Duration(milliseconds: 1800), () {
+    Future.delayed(const Duration(milliseconds: 1600), () {
+      if (!mounted) return;
       setState(() {
         _isTyping = false;
         _messages.add(_Message(
           text:
-              "That's a great question! Let me help you with that. I'm analyzing your study history to give you the best personalized answer... 🧠✨",
+              "Great question! I'm processing your request and will provide a detailed, personalised answer momentarily. 🧠✨",
           isAI: true,
-          timestamp: _getCurrentTime(),
         ));
       });
       _scrollToBottom();
@@ -105,23 +75,15 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   void _scrollToBottom() {
-    Future.delayed(const Duration(milliseconds: 100), () {
+    Future.delayed(const Duration(milliseconds: 80), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 350),
+          duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
       }
     });
-  }
-
-  String _getCurrentTime() {
-    final now = DateTime.now();
-    final h = now.hour > 12 ? now.hour - 12 : now.hour;
-    final m = now.minute.toString().padLeft(2, '0');
-    final period = now.hour >= 12 ? 'PM' : 'AM';
-    return '$h:$m $period';
   }
 
   @override
@@ -132,9 +94,9 @@ class _ChatScreenState extends State<ChatScreen>
           children: [
             _buildHeader(),
             _buildSuggestions(),
-            Expanded(child: _buildMessageList()),
-            if (_isTyping) _buildTypingIndicator(),
-            _buildInputBar(),
+            Expanded(child: _buildMessages()),
+            if (_isTyping) _buildTyping(),
+            _buildInput(),
           ],
         ),
       ),
@@ -154,10 +116,9 @@ class _ChatScreenState extends State<ChatScreen>
               gradient: AppTheme.violetGradient,
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.violet.withOpacity(0.55),
-                  blurRadius: 16,
-                  spreadRadius: -2,
-                ),
+                    color: AppTheme.violet.withOpacity(0.5),
+                    blurRadius: 14,
+                    spreadRadius: -2)
               ],
             ),
             child: const Icon(Icons.auto_awesome_rounded,
@@ -168,46 +129,32 @@ class _ChatScreenState extends State<ChatScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Lumora AI',
-                  style: GoogleFonts.poppins(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
+                Text('Lumora AI',
+                    style: GoogleFonts.poppins(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white)),
                 Row(
                   children: [
                     Container(
                       width: 7,
                       height: 7,
                       decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.mint,
-                      ),
+                          shape: BoxShape.circle,
+                          color: AppTheme.mint),
                     ),
                     const SizedBox(width: 5),
-                    Text(
-                      'Online • Ready to study',
-                      style: GoogleFonts.poppins(
-                        fontSize: 11,
-                        color: AppTheme.mint,
-                      ),
-                    ),
+                    Text('Online · Ready to help',
+                        style: GoogleFonts.poppins(
+                            fontSize: 11, color: AppTheme.mint)),
                   ],
                 ),
               ],
             ),
           ),
-          GlassCard(
-            padding: const EdgeInsets.all(10),
-            borderRadius: 14,
-            child: const Icon(Icons.more_horiz_rounded,
-                color: Colors.white70, size: 20),
-          ),
         ],
-      ),
-    ).animate().fadeIn(duration: 400.ms);
+      ).animate().fadeIn(duration: 400.ms),
+    );
   }
 
   Widget _buildSuggestions() {
@@ -217,208 +164,140 @@ class _ChatScreenState extends State<ChatScreen>
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: _suggestions.length,
-        itemBuilder: (context, i) {
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () {
-                _controller.text = _suggestions[i];
-              },
-              child: ClipRRect(
+        itemBuilder: (_, i) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: GestureDetector(
+            onTap: () => setState(() => _controller.text = _suggestions[i]),
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      gradient: LinearGradient(
-                        colors: [
-                          AppTheme.violet.withOpacity(0.25),
-                          AppTheme.indigo.withOpacity(0.15),
-                        ],
-                      ),
-                      border: Border.all(
-                          color: AppTheme.violet.withOpacity(0.4), width: 1),
-                    ),
-                    child: Text(
-                      _suggestions[i],
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: Colors.white70,
-                      ),
-                    ),
-                  ),
-                ),
+                gradient: LinearGradient(colors: [
+                  AppTheme.violet.withOpacity(0.22),
+                  AppTheme.indigo.withOpacity(0.14),
+                ]),
+                border: Border.all(
+                    color: AppTheme.violet.withOpacity(0.38), width: 1),
               ),
-            ).animate().fadeIn(delay: Duration(milliseconds: 100 + i * 60)),
-          );
-        },
+              child: Text(_suggestions[i],
+                  style: GoogleFonts.poppins(
+                      fontSize: 12, color: Colors.white70)),
+            ),
+          ).animate().fadeIn(delay: Duration(milliseconds: 80 + i * 50)),
+        ),
       ),
     );
   }
 
-  Widget _buildMessageList() {
+  Widget _buildMessages() {
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       itemCount: _messages.length,
       physics: const BouncingScrollPhysics(),
-      itemBuilder: (context, index) {
-        final msg = _messages[index];
-        return _buildBubble(msg, index);
-      },
+      itemBuilder: (_, i) => _buildBubble(_messages[i]),
     );
   }
 
-  Widget _buildBubble(_Message msg, int index) {
+  Widget _buildBubble(_Message msg) {
     final isAI = msg.isAI;
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment:
             isAI ? MainAxisAlignment.start : MainAxisAlignment.end,
         children: [
-          if (isAI) ...[
+          if (isAI)
             Container(
-              width: 32,
-              height: 32,
-              margin: const EdgeInsets.only(right: 10, bottom: 4),
+              width: 30,
+              height: 30,
+              margin: const EdgeInsets.only(right: 8, bottom: 4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: AppTheme.violetGradient,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.violet.withOpacity(0.5),
-                    blurRadius: 10,
-                    spreadRadius: -2,
-                  ),
-                ],
               ),
-              child:
-                  const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
+              child: const Icon(Icons.auto_awesome,
+                  color: Colors.white, size: 14),
             ),
-          ],
           Flexible(
-            child: ClipRRect(
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(20),
-                topRight: const Radius.circular(20),
-                bottomLeft: Radius.circular(isAI ? 4 : 20),
-                bottomRight: Radius.circular(isAI ? 20 : 4),
-              ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: isAI
-                        ? LinearGradient(
-                            colors: [
-                              AppTheme.violet.withOpacity(0.28),
-                              AppTheme.indigo.withOpacity(0.18),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : LinearGradient(
-                            colors: [
-                              AppTheme.accent.withOpacity(0.25),
-                              AppTheme.glow.withOpacity(0.15),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(20),
-                      topRight: const Radius.circular(20),
-                      bottomLeft: Radius.circular(isAI ? 4 : 20),
-                      bottomRight: Radius.circular(isAI ? 20 : 4),
-                    ),
-                    border: Border.all(
-                      color: isAI
-                          ? AppTheme.violet.withOpacity(0.4)
-                          : AppTheme.accent.withOpacity(0.35),
-                      width: 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: isAI
-                            ? AppTheme.violet.withOpacity(0.15)
-                            : AppTheme.accent.withOpacity(0.15),
-                        blurRadius: 12,
-                        spreadRadius: -4,
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        msg.text,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13.5,
-                          color: Colors.white.withOpacity(0.9),
-                          height: 1.55,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        msg.timestamp,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          color: Colors.white30,
-                        ),
-                      ),
-                    ],
-                  ),
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isAI
+                      ? [
+                          AppTheme.violet.withOpacity(0.26),
+                          AppTheme.indigo.withOpacity(0.18),
+                        ]
+                      : [
+                          AppTheme.accent.withOpacity(0.22),
+                          AppTheme.glow.withOpacity(0.14),
+                        ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(20),
+                  topRight: const Radius.circular(20),
+                  bottomLeft: Radius.circular(isAI ? 4 : 20),
+                  bottomRight: Radius.circular(isAI ? 20 : 4),
+                ),
+                border: Border.all(
+                  color: isAI
+                      ? AppTheme.violet.withOpacity(0.35)
+                      : AppTheme.accent.withOpacity(0.30),
+                  width: 1,
+                ),
+              ),
+              child: Text(
+                msg.text,
+                style: GoogleFonts.poppins(
+                    fontSize: 13.5,
+                    color: Colors.white.withOpacity(0.9),
+                    height: 1.55),
               ),
             ),
           ),
         ],
-      ).animate().fadeIn(delay: Duration(milliseconds: 80 * index)).slideY(
-            begin: 0.15,
-            duration: 350.ms,
-          ),
+      ),
     );
   }
 
-  Widget _buildTypingIndicator() {
+  Widget _buildTyping() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(26, 0, 16, 8),
       child: Row(
         children: [
           Container(
-            width: 32,
-            height: 32,
-            margin: const EdgeInsets.only(right: 10),
+            width: 30,
+            height: 30,
+            margin: const EdgeInsets.only(right: 8),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: AppTheme.violetGradient,
             ),
-            child:
-                const Icon(Icons.auto_awesome, color: Colors.white, size: 15),
+            child: const Icon(Icons.auto_awesome,
+                color: Colors.white, size: 14),
           ),
           GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             borderRadius: 20,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: List.generate(3, (i) {
                 return AnimatedBuilder(
                   animation: _dotController,
-                  builder: (context, child) {
-                    final offset = (((_dotController.value * 3) - i) % 1.0);
-                    final bounce = offset < 0.5 ? offset * 2 : 2 - offset * 2;
+                  builder: (_, __) {
+                    final v =
+                        ((_dotController.value * 3 - i) % 1.0).clamp(0.0, 1.0);
+                    final bounce = v < 0.5 ? v * 2 : 2 - v * 2;
                     return Container(
                       margin: EdgeInsets.only(
-                          right: i < 2 ? 5 : 0,
-                          bottom: bounce * 6),
+                          right: i < 2 ? 5 : 0, bottom: bounce * 6),
                       width: 7,
                       height: 7,
                       decoration: BoxDecoration(
@@ -433,94 +312,85 @@ class _ChatScreenState extends State<ChatScreen>
             ),
           ),
         ],
-      ),
-    ).animate().fadeIn();
+      ).animate().fadeIn(),
+    );
   }
 
-  Widget _buildInputBar() {
+  Widget _buildInput() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  AppTheme.surface.withOpacity(0.8),
-                  AppTheme.background.withOpacity(0.9),
+      // Keep ONE BackdropFilter for the input bar — wrapped in RepaintBoundary
+      child: RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppTheme.surface.withOpacity(0.82),
+                    AppTheme.background.withOpacity(0.92),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                    color: AppTheme.violet.withOpacity(0.32), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      style: GoogleFonts.poppins(
+                          color: Colors.white, fontSize: 14),
+                      maxLines: null,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: 'Ask Lumora anything...',
+                        hintStyle: GoogleFonts.poppins(
+                            color: Colors.white30, fontSize: 14),
+                        border: InputBorder.none,
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: _send,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: AppTheme.violetGradient,
+                        boxShadow: [
+                          BoxShadow(
+                              color: AppTheme.violet.withOpacity(0.5),
+                              blurRadius: 12,
+                              spreadRadius: -2)
+                        ],
+                      ),
+                      child: const Icon(Icons.send_rounded,
+                          color: Colors.white, size: 18),
+                    ),
+                  ),
                 ],
               ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: AppTheme.violet.withOpacity(0.35),
-                width: 1.5,
-              ),
-            ),
-            child: Row(
-              children: [
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    style: GoogleFonts.poppins(
-                      color: Colors.white,
-                      fontSize: 14,
-                    ),
-                    maxLines: null,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _sendMessage(),
-                    decoration: InputDecoration(
-                      hintText: 'Ask Lumora anything...',
-                      hintStyle: GoogleFonts.poppins(
-                        color: Colors.white30,
-                        fontSize: 14,
-                      ),
-                      border: InputBorder.none,
-                      isDense: true,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: _sendMessage,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: AppTheme.violetGradient,
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.violet.withOpacity(0.5),
-                          blurRadius: 12,
-                          spreadRadius: -2,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.send_rounded,
-                        color: Colors.white, size: 18),
-                  ),
-                ),
-              ],
             ),
           ),
         ),
       ),
-    ).animate().fadeIn(delay: 300.ms);
+    ).animate().fadeIn(delay: 280.ms);
   }
 }
 
 class _Message {
   final String text;
   final bool isAI;
-  final String timestamp;
-
-  const _Message({
-    required this.text,
-    required this.isAI,
-    required this.timestamp,
-  });
+  const _Message({required this.text, required this.isAI});
 }

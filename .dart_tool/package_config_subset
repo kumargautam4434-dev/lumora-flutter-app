@@ -50,6 +50,14 @@ google_fonts
 3.7
 file:///home/runner/.pub-cache/hosted/pub.dev/google_fonts-6.3.2/
 file:///home/runner/.pub-cache/hosted/pub.dev/google_fonts-6.3.2/lib/
+hive
+2.12
+file:///home/runner/.pub-cache/hosted/pub.dev/hive-2.2.3/
+file:///home/runner/.pub-cache/hosted/pub.dev/hive-2.2.3/lib/
+hive_flutter
+2.12
+file:///home/runner/.pub-cache/hosted/pub.dev/hive_flutter-1.1.0/
+file:///home/runner/.pub-cache/hosted/pub.dev/hive_flutter-1.1.0/lib/
 http
 3.4
 file:///home/runner/.pub-cache/hosted/pub.dev/http-1.6.0/
@@ -58,6 +66,10 @@ http_parser
 3.4
 file:///home/runner/.pub-cache/hosted/pub.dev/http_parser-4.1.2/
 file:///home/runner/.pub-cache/hosted/pub.dev/http_parser-4.1.2/lib/
+intl
+3.3
+file:///home/runner/.pub-cache/hosted/pub.dev/intl-0.20.2/
+file:///home/runner/.pub-cache/hosted/pub.dev/intl-0.20.2/lib/
 leak_tracker
 3.2
 file:///home/runner/.pub-cache/hosted/pub.dev/leak_tracker-10.0.9/
@@ -86,6 +98,10 @@ meta
 2.12
 file:///home/runner/.pub-cache/hosted/pub.dev/meta-1.16.0/
 file:///home/runner/.pub-cache/hosted/pub.dev/meta-1.16.0/lib/
+nested
+2.12
+file:///home/runner/.pub-cache/hosted/pub.dev/nested-1.0.0/
+file:///home/runner/.pub-cache/hosted/pub.dev/nested-1.0.0/lib/
 path
 3.4
 file:///home/runner/.pub-cache/hosted/pub.dev/path-1.9.1/
@@ -126,6 +142,10 @@ plugin_platform_interface
 3.0
 file:///home/runner/.pub-cache/hosted/pub.dev/plugin_platform_interface-2.1.8/
 file:///home/runner/.pub-cache/hosted/pub.dev/plugin_platform_interface-2.1.8/lib/
+provider
+2.12
+file:///home/runner/.pub-cache/hosted/pub.dev/provider-6.1.5+1/
+file:///home/runner/.pub-cache/hosted/pub.dev/provider-6.1.5+1/lib/
 source_span
 3.1
 file:///home/runner/.pub-cache/hosted/pub.dev/source_span-1.10.1/
