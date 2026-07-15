@@ -24,13 +24,13 @@ args = "Lumora Flutter App"
 name = "Lumora Flutter App"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "cd lumora && flutter run -d web-server --web-port 3000 --web-hostname 0.0.0.0 --no-pub"
-waitForPort = 3000
-
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "flutter run -d web-server --web-port 3000 --web-hostname 0.0.0.0 --no-pub"
+waitForPort = 3000
 
 [agent]
 stack = "PNPM_WORKSPACE"
